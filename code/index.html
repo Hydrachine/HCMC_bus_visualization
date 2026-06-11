@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/jpg" href="img/pngegg.png"> <!-- Link đến favicon -->
+  <link href="https://unpkg.com/maplibre-gl@latest/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@latest/dist/maplibre-gl.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="index_records_list.js"></script>
+  <script src="index_map_heatmap.js"></script>
+  <style>
+    html,
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 0;
+    }
+    
+    .rbtn{
+      width:100%;
+      padding:6px;
+      background:#fff;
+      color:#2c3e50;
+      font-weight: 600;
+      border:1.5px solid #b0c4de;
+      border-radius:6px;font-size:14px;cursor:pointer
+    }
+
+    .rbtn:hover {
+      background: #ecf0f1;
+    }
+    
+    .rbtn.active {
+      background: #e74c3c;
+      color: white;
+    }
+
+    #panel {
+      position: absolute;
+      top: 75px;
+      left: 10px;
+    
+      /* chỉ số z-index: 1000; */
+    
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+
+      background: #2c3e50;
+      color: white;
+      padding: 10px;
+      border-radius: 8px;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    #panel button.active-btn {
+      background: #e74c3c;
+      color: white;
+    }
+
+    #cellPopup{
+      position:fixed;
+      display:none;
+      z-index:99999;
+    
+      background:white;
+      color:#2c3e50;
+    
+      padding:10px 14px;
+      border-radius:14px;
+
+      border:2px solid #2c3e50;
+    
+      font-size:14px;
+      font-weight:700;
+    
+      box-shadow:0 6px 20px rgba(0,0,0,.25);
+    
+      pointer-events:none;
+    
+      animation:popupIn .15s ease;
+    }
+    
+    #cellPopup::after{
+      content:'';
+    
+      position:absolute;
+    
+      left:18px;
+      bottom:-10px;
+    
+      width:0;
+      height:0;
+    
+      border-left:10px solid transparent;
+      border-right:10px solid transparent;
+      border-top:10px solid white;
+    }
+    
+    @keyframes popupIn{
+      from{
+        opacity:0;
+        transform:translateY(6px) scale(.9);
+      }
+      to{
+        opacity:1;
+        transform:none;
+      }
+    }
+
+    #title {
+     position: absolute;
+      z-index: 100;
+    
+      top: 10px;
+      left: 10px;
+    
+      background: #fff;
+      color: #2c3e50;
+    
+      padding: 6px 10px;
+      border-radius: 6px;
+    
+      font-size: 30px;
+      font-weight: 600;
+    
+      margin: 0;
+    
+      cursor: default;
+      user-select: none;
+    
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+  </style>
+
+</head>
+
+<body>
+
+  <h2 id="title">Bus GPS Demo</h2>
+  <div id="map"></div>
+  <iframe id="recordsFrame" src="index_records_list.html" style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:1000; display:none; border:none;"></iframe>
+  <!-- <iframe id="exampleFrame" src="index_example.html" style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:9; display:none; border:none;"></iframe> -->
+  <!-- <iframe id="nodesFrame" src="index_records_nodes.html" style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:8; display:none; border:none;"></iframe> -->
+  <div id="filterModeFrame" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:11;display:none;border:none;pointer-events:none;">
+    <style>
+    /* Các style scoped cho Chế độ Lọc (được điều chỉnh từ index_filter_mode.html) */
+    #filterModeFrame *{box-sizing:border-box;padding:0}
+    #filterModeFrame{
+      font-family:'Segoe UI',Arial,sans-serif;
+      background:transparent;height:100vh;overflow:hidden;
+      pointer-events:none;
+    }
+    #filterPanel{
+      pointer-events:all;
+      position:fixed;top:10px;right:12px;width:400px;
+      background:rgba(255,255,255,0.97);
+      border:1.5px solid #b0c4de;border-radius:10px;
+      box-shadow:0 8px 32px rgba(0,0,0,.2);
+      display:flex;flex-direction:column;
+      max-height:calc(100vh - 20px);
+      font-size:12px;color:#1a1a2e;
+      animation:si .18s ease;
+    }
+    @keyframes si{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+    #filterPanel .ph{background:#2c3e50;color:#fff;padding:9px 14px;
+      display:flex;justify-content:space-between;align-items:center;
+      font-weight:700;font-size:18px;flex-shrink:0;border-radius:8px 8px 0 0}
+    #filterPanel #xBtn{background:none;border:none;color:#ccc;font-size:22px;cursor:pointer;line-height:1;padding:0 2px}
+    #filterPanel #xBtn:hover{color:#e74c3c}
+    #filterPanel .pb{padding:10px 12px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;flex:1;
+      scrollbar-width:thin;scrollbar-color:#b0c4de transparent}
+    #filterPanel .pb::-webkit-scrollbar{width:4px}
+    #filterPanel .pb::-webkit-scrollbar-thumb{background:#b0c4de;border-radius:2px}
+    #filterPanel .slbl{font-size:14px;font-weight:700;color:#34495e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+    #filterPanel .nrow{display:flex;align-items:center;justify-content:center;gap:8px}
+    #filterPanel .nbtn{width:30px;height:30px;border-radius:5px;border:1.5px solid #2c3e50;background:#fff;
+      font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+      color:#2c3e50;font-weight:700;transition:all .15s;user-select:none}
+    #filterPanel .nbtn:hover:not(:disabled){background:#2c3e50;color:#fff}
+    #filterPanel .nbtn:disabled{opacity:.3;cursor:not-allowed}
+    #filterPanel #nv{width:75px;text-align:center;border:1.5px solid #b0c4de;border-radius:5px;
+      font-size:16px;font-weight:700;padding:6px 0;color:#2c3e50;background:#f7f9fc}
+    #filterPanel #nv:focus{outline:none;border-color:#2c3e50}
+    #filterPanel .fb{border:1px solid #e0e8f0;border-radius:6px;padding:7px 9px;background:#fafcff}
+    #filterPanel .fhdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+    #filterPanel .fn{font-weight:700;color:#e74c3c;font-size:14px;text-transform:uppercase;letter-spacing:.3px}
+    #filterPanel .ie{display:flex;align-items:center;gap:3px;font-size:14px;color:#7f8c8d;cursor:pointer;user-select:none}
+    #filterPanel .ie input{cursor:pointer;accent-color:#2c3e50;width:11px;height:11px}
+    #filterPanel .rrow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:3px}
+    #filterPanel .rl{font-size:14px;color:#7f8c8d;min-width:32px}
+    #filterPanel .ri{flex:1;min-width:52px;text-align:center;padding:4px 6px;border:1.5px solid #b0c4de;border-radius:4px;
+      font-size:14px;color:#2c3e50;background:#f7f9fc}
+    #filterPanel .ri:focus{outline:none;border-color:#2c3e50}
+    #filterPanel .ri::placeholder{color:#bbb}
+    #filterPanel .ri.err{border-color:#e74c3c;background:#fff5f5}
+    #filterPanel .errmsg{font-size:14px;color:#e74c3c;margin-top:2px;display:none}
+    #filterPanel .brow{display:flex;gap:8px;flex-wrap:wrap}
+    #filterPanel .bopt{display:flex;align-items:center;gap:4px;cursor:pointer;font-size:14px;color:#2c3e50;user-select:none;
+      padding:3px 7px;border:1px solid #b0c4de;border-radius:4px;background:#fff;transition:all .1s}
+    #filterPanel .bopt:hover{border-color:#2c3e50}
+    #filterPanel .bopt input{cursor:pointer;accent-color:#2c3e50}
+    #filterPanel .bopt input:checked + span{font-weight:600}
+    #filterPanel .ssbar{width:100%;padding:4px 7px;margin-bottom:3px;border:1.5px solid #b0c4de;border-radius:4px;
+      font-size:14px;color:#2c3e50;background:#f7f9fc}
+    #filterPanel .ssbar:focus{outline:none;border-color:#2c3e50}
+    #filterPanel .slist{max-height:90px;overflow-y:auto;border-radius:4px;background:#fff;
+      scrollbar-width:thin;scrollbar-color:#ccc transparent}
+    #filterPanel .slist::-webkit-scrollbar{width:3px}
+    #filterPanel .sopt{display:flex;align-items:center;gap:5px;padding:3px 7px;cursor:pointer;font-size:14px;color:#2c3e50}
+    #filterPanel .sopt:hover{background:#eaf0fb}
+    #filterPanel .sopt input{cursor:pointer;accent-color:#2c3e50;width:11px;height:11px;flex-shrink:0}
+    #filterPanel .sopt .ol{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #filterPanel .abtn{width:100%;padding:8px;background:#2c3e50;color:#fff;border:none;border-radius:6px;
+      font-size:14px;font-weight:700;cursor:pointer;transition:background .15s}
+    #filterPanel .abtn:hover{background:#1a252f}
+    #filterPanel .rbtn{width:100%;padding:6px;background:#fff;color:#7f8c8d;border:1.5px solid #b0c4de;
+      border-radius:6px;font-size:14px;cursor:pointer}
+    #filterPanel .rbtn:hover{background:#f0f0f0}
+    #filterModeFrame #leg{pointer-events:all;position:fixed;bottom:14px;left:14px;
+      background:rgba(255,255,255,.96);border:1px solid #b0c4de;border-radius:7px;
+      padding:7px 11px;font-size:14px;color:#34495e;display:none}
+    #filterModeFrame #leg h4{font-size:14px;color:#2c3e50;margin-bottom:3px;font-weight:700}
+    #filterModeFrame .gb{width:240px;height:10px;border-radius:3px;
+      background:linear-gradient(to right,#00aa44,#aaff00,#ffff00,#ff8800,#ff0000)}
+    #filterModeFrame .gl{display:flex;justify-content:space-between;width:120px;color:#888;font-size:9px;margin-top:2px}
+    #filterModeFrame .gl2{width:240px;display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:#2c3e50;font-weight:700;}
+    #filterModeFrame .glt{width:240px;display:flex;justify-content:space-between;margin-top:2px;font-size:9px;color:#888;}
+    #filterPanel #loadmsg{padding:16px;text-align:center;color:#7f8c8d;font-size:12px}
+    #filterPanel #perfBadge{font-size:11px;color:#27ae60;background:rgba(39,174,96,0.1);
+      border:1px solid rgba(39,174,96,0.3);border-radius:4px;padding:2px 7px;margin-top:4px;display:none;text-align:center;font-family:monospace}
+    </style>
+
+    <div id="filterPanel">
+      <div class="ph">
+        <span class="t">Filter Mode</span>
+        <button id="xBtn" onclick="closePanel()">×</button>
+      </div>
+      <div class="pb">
+        <div>
+          <div class="slbl">Sub-squares per side (n)</div>
+          <div class="nrow">
+            <button class="nbtn" id="nm" onclick="changeN(-1)">−</button>
+            <input type="number" id="nv" value="1" min="1" max="200" oninput="onNI()">
+            <button class="nbtn" id="np" onclick="changeN(1)">+</button>
+          </div>
+          <div id="perfBadge"></div>
+        </div>
+        <div>
+          <div class="slbl">Filter by field</div>
+          <div id="fc"><div id="loadmsg">Đang tải dữ liệu...</div></div>
+        </div>
+        <button class="abtn" onclick="applyFilter()">Apply &amp; Render Heatmap</button>
+        <button class="rbtn" onclick="resetAll()">↺ Reset to default</button>
+      </div>
+    </div>
+
+    <div id="leg">
+      <h4>Mật độ xe buýt</h4>
+      <div class="gb"></div>
+      <div class="gl2">
+        <span id="lgMin">0</span>
+        <span id="lgQ1">0</span>
+        <span id="lgMid">0</span>
+        <span id="lgQ3">0</span>
+        <span id="lgMax">0</span>
+      </div>
+      <div class="glt">
+        <span>Min</span><span>Low-Mid</span><span>Mid</span><span>High-Mid</span><span>Max</span>
+      </div>
+    </div>
+
+    <script>
+    'use strict';
+
+    // -- Cấu hình ------------------------------------------------------------------
+    const STAT_URL = 'http://0.0.0.0:6767/data/sample_symbol_table.json';
+    const BOUNDS   = {minX:106.356687,minY:10.352538666,maxX:107.027677,maxY:11.160237};
+    const NULL_KEY = '__null__';
+
+    // Tất cả dữ liệu bản ghi lưu trên server; trình duyệt chỉ sử dụng stat.json để xây UI và lọc.
+
+    const FIELD_LABELS = {
+      vehicle:'Vehicle ID', driver:'Driver ID', speed:'Speed (km/h)',
+      datetime:'Datetime', ignition:'Ignition', aircon:'Air Con',
+      working:'Working', door_up:'Door Up',
+      door_down:'Door Down', heading:'Heading (°)',
+    };
+    const BOOL_OPTS = {
+      ignition:{true:'On',false:'Off'}, aircon:{true:'On',false:'Off'},
+      working:{true:'Yes',false:'No'}, door_up:{true:'Open',false:'Closed'},
+      door_down:{true:'Open',false:'Closed'},
+    };
+    const SKIP = new Set(['x','y','coord']);
+
+    // -- Trạng thái --------------------------------------------------------------------
+    let stat = null;
+    let nVal = 1;
+    let _nTimer = null;  // Debounce timer cho nChange
+
+    // -- Khởi tạo: chỉ tải sample_symbol_table.json (không tải sample.json như trước) -------------------------
+    async function init() {
+      const t0 = performance.now();
+      try {
+        const sr = await fetch(STAT_URL);
+        stat = await sr.json();
+        const ms = (performance.now() - t0).toFixed(0);
+        document.getElementById('loadmsg').textContent =
+          `✓ Loaded stat.json in ${ms}ms -> ${stat.meta.total_records.toLocaleString()} records`;
+        setTimeout(buildUI, 10);
+        parent.postMessage({ type: 'filterMode_stat', payload: stat }, '*');
+      } catch(e) {
+        document.getElementById('loadmsg').textContent = 'Lỗi tải dữ liệu: ' + e.message;
+      }
+    }
+
+    // -- Xây dựng giao diện (UI) -------------------------------------------------
+    function buildUI() {
+      const fc = document.getElementById('fc');
+      fc.innerHTML = '';
+      const p2 = stat.part2_detail;
+      const fields = stat.meta.fields_detected.filter(f => !SKIP.has(f) && p2[f]);
+
+      fields.forEach(f => {
+        const info = p2[f];
+        const lbl  = FIELD_LABELS[f] || f;
+        const div  = document.createElement('div');
+        div.className = 'fb';
+        div.innerHTML = `
+          <div class="fhdr">
+            <span class="fn">${lbl}</span>
+            <label class="ie" title="Bao gồm dữ liệu rỗng / không hợp lệ">
+              <input type="checkbox" id="ie_${f}" checked>
+              <span>Include no data</span>
+            </label>
+          </div>
+          <div id="fi_${f}">${renderInput(f, info)}</div>`;
+        fc.appendChild(div);
+        if (info.type === 'str') setTimeout(() => initStr(f, info), 0);
+      });
+    }
+
+    function renderInput(f, info) {
+      const t = info.type;
+      if (t === 'datetime')        return renderDT(f, info);
+      if (t === 'int' || t === 'float') return renderNum(f, info);
+      if (t === 'bool')            return renderBool(f, info);
+      if (t === 'str')             return renderStr(f);
+      return '';
+    }
+
+    // -- Giao diện ngày/giờ ---------------------------------------------------------------
+    function renderDT(f, info) {
+      const keys  = Object.keys(info.sorted_keys || {}).filter(k => k !== NULL_KEY);
+      const first = keys[0] || '', last = keys[keys.length - 1] || '';
+      const fd = first.slice(0, 10), ft = first.slice(11) || '';
+      const ld = last.slice(0, 10),  lt = last.slice(11)  || '';
+      return `
+        <div class="rrow">
+          <span class="rl">From</span>
+          <input class="ri" id="dtfd_${f}" placeholder="${fd||'DD/MM/YYYY'}" style="max-width:100px">
+          <span style="font-size:14px;color:#888">at</span>
+          <input class="ri" id="dtft_${f}" placeholder="00:00:00" style="max-width:100px">
+        </div>
+        <div class="rrow">
+          <span class="rl">To</span>
+          <input class="ri" id="dttd_${f}" placeholder="${ld||'DD/MM/YYYY'}" style="max-width:100px">
+          <span style="font-size:14px;color:#888">at</span>
+          <input class="ri" id="dttt_${f}" placeholder="23:59:59" style="max-width:100px">
+        </div>
+        <div class="errmsg" id="dterr_${f}">⚠ Vui lòng nhập ngày trước khi nhập giờ</div>`;
+    }
+
+    // -- Giao diện số ----------------------------------------------------------------
+    function renderNum(f, info) {
+      const p1 = stat.part1_summary[f];
+      const mn = p1?.min ?? '', mx = p1?.max ?? '';
+      return `
+        <div class="rrow">
+          <span class="rl">From</span>
+          <input class="ri" type="number" id="nf_${f}" placeholder="${mn}">
+          <span class="rl" style="text-align:center;min-width:12px">To</span>
+          <input class="ri" type="number" id="nt_${f}" placeholder="${mx}">
+        </div>`;
+    }
+
+    // -- Giao diện boolean -----------------------------------------------------------
+    function renderBool(f, info) {
+      const opts     = BOOL_OPTS[f] || {true:'True', false:'False'};
+      const dataKeys = Object.keys(info.data || {}).filter(k => k !== NULL_KEY);
+      const hasTrue  = dataKeys.includes('true');
+      const hasFalse = dataKeys.includes('false');
+      let html = '<div class="brow">';
+      if (hasTrue)  html += `<label class="bopt"><input type="checkbox" id="bt_${f}" checked><span>${opts.true}</span></label>`;
+      if (hasFalse) html += `<label class="bopt"><input type="checkbox" id="bf_${f}" checked><span>${opts.false}</span></label>`;
+      html += '</div>';
+      return html;
+    }
+
+    // -- Giao diện chuỗi -----------------------------------------------------------------
+    function renderStr(f) {
+      return `
+        <input class="ssbar" id="ss_${f}" placeholder="Search (starts with)…" oninput="filterStr('${f}')">
+        <div class="slist" id="sl_${f}"></div>`;
+    }
+
+    function initStr(f, info) { paintStr(f, info, ''); }
+
+    function paintStr(f, info, q) {
+      const el = document.getElementById(`sl_${f}`);
+      if (!el) return;
+      const data    = info.data || {};
+      const allKeys = Object.keys(data).filter(k => k !== NULL_KEY);
+      const shown   = q ? allKeys.filter(k => k.toLowerCase().startsWith(q.toLowerCase())) : allKeys;
+      const prev    = new Set([...el.querySelectorAll('input:checked')].map(c => c.value));
+      const isFirst = !el.dataset.init;
+      el.dataset.init = '1';
+      el.innerHTML = shown.slice(0, 300).map(k => {
+        const disp = k.length > 40 ? k.slice(0, 40) + '…' : k;
+        const chk  = isFirst || prev.size === 0 || prev.has(k);
+        return `<label class="sopt">
+          <input type="checkbox" value="${k}" ${chk ? 'checked' : ''}>
+          <span class="ol" title="${k}">${disp}</span>
+        </label>`;
+      }).join('');
+    }
+
+    function filterStr(f) {
+      const q = document.getElementById(`ss_${f}`)?.value || '';
+      paintStr(f, stat.part2_detail[f], q);
+    }
+
+    // -- Điều khiển `n` (số ô phụ mỗi cạnh) --------------------------------------
+    function changeN(d) {
+      const n = nVal + d;
+      if (n < 1 || n > 200) return;
+      nVal = n;
+      document.getElementById('nv').value = n;
+      syncN();
+      postNDebounced();
+    }
+
+    function onNI() {
+      let v = parseInt(document.getElementById('nv').value);
+      if (isNaN(v) || v < 1) v = 1;
+      if (v > 200) v = 200;  // Tối đa 200 thay vì 500 như trước (an toàn cho thiết bị của tôi)
+      nVal = v;
+      document.getElementById('nv').value = v;
+      syncN();
+      postNDebounced();
+    }
+
+    function syncN() {
+      document.getElementById('nm').disabled = nVal <= 1;
+      document.getElementById('np').disabled = nVal >= 200;
+      const badge = document.getElementById('perfBadge');
+      const cells = nVal * nVal;
+      badge.style.display = 'block';
+      badge.textContent   = `n=${nVal} -> ${cells.toLocaleString()} cells`;
+      badge.style.color   = cells > 10000 ? '#e67e22' : '#27ae60';
+    }
+
+    // [TÙY] Debounce: tránh gửi message mỗi lần gõ khi người dùng nhập `n` nhanh
+    function postNDebounced() {
+      clearTimeout(_nTimer);
+      _nTimer = setTimeout(() => {
+        parent.postMessage({type: 'filterMode_nChange', payload: {n: nVal, bounds: BOUNDS}}, '*');
+      }, 150);
+    }
+
+    // -- Phân tích ngày giờ -------------------------------------------------------------
+    function parseDT(dateStr, timeStr, isEnd) {
+      const ds = (dateStr || '').trim();
+      const ts = (timeStr || '').trim();
+      if (!ds) return null;
+      const dp = ds.split('/');
+      if (dp.length !== 3) return null;
+      const [dd, mm, yyyy] = dp.map(Number);
+      if (!dd || !mm || !yyyy) return null;
+      let hh = 0, mi = 0, ss = 0;
+      if (ts) {
+        const tp = ts.split(':').map(Number);
+        [hh, mi, ss] = [tp[0] || 0, tp[1] || 0, tp[2] || 0];
+      } else {
+        if (isEnd) { hh = 23; mi = 59; ss = 59; }
+      }
+      return Date.UTC(yyyy, mm - 1, dd, hh, mi, ss) / 1000 - 7 * 3600;
+    }
+
+    function keyToTS(k) {
+      const [datePart, timePart = '00:00:00'] = k.split(' ');
+      const [dd, mm, yyyy] = datePart.split('/').map(Number);
+      const [hh, mi, ss]   = timePart.split(':').map(Number);
+      return Date.UTC(yyyy, mm - 1, dd, hh, mi, ss) / 1000 - 7 * 3600;
+    }
+
+    function bisectLeft(keys, val, toNum) {
+      let lo = 0, hi = keys.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; toNum(keys[mid]) < val ? lo = mid + 1 : hi = mid; }
+      return lo;
+    }
+    function bisectRight(keys, val, toNum) {
+      let lo = 0, hi = keys.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; toNum(keys[mid]) <= val ? lo = mid + 1 : hi = mid; }
+      return lo;
+    }
+
+    // -- Phép giao hai tập không dùng spread -> O(min(|A|,|B|)) thay vì O(N) --
+    function intersectSets(a, b) {
+      const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+      const out = new Set();
+      for (const x of small) if (large.has(x)) out.add(x);
+      return out;
+    }
+
+    // -- Lõi lọc -> trả về `Set` chứa các ID bản ghi phù hợp ---------------------------
+    function filterField(f, info) {
+      const t    = info.type;
+      const data = info.data || info.sorted_keys || {};
+      const inclEmpty = document.getElementById(`ie_${f}`)?.checked ?? true;
+
+      const specialIds = [];
+      if (inclEmpty) {
+        for (const k of Object.keys(data)) {
+          if (k.startsWith('__')) {
+            const arr = data[k] || [];
+            for (const id of arr) specialIds.push(id);
+          }
+        }
+      }
+
+      let matched = [];
+
+      if (t === 'datetime') {
+        const fdv = document.getElementById(`dtfd_${f}`)?.value?.trim();
+        const ftv = document.getElementById(`dtft_${f}`)?.value?.trim();
+        const tdv = document.getElementById(`dttd_${f}`)?.value?.trim();
+        const ttv = document.getElementById(`dttt_${f}`)?.value?.trim();
+        const errEl = document.getElementById(`dterr_${f}`);
+        if (errEl) errEl.style.display = 'none';
+        if ((!fdv && ftv) || (!tdv && ttv)) {
+          if (errEl) errEl.style.display = 'block';
+          return null;
+        }
+        document.querySelectorAll(`#fi_${f} .ri`).forEach(el => el.classList.remove('err'));
+
+        if (!fdv && !tdv) {
+          for (const k of Object.keys(data)) {
+            if (!k.startsWith('__')) {
+              const arr = data[k] || [];
+              for (const id of arr) specialIds.push(id);
+            }
+          }
+        } else {
+          const fromTS = parseDT(fdv, ftv, false);
+          const toTS   = parseDT(tdv, ttv, true);
+          const keys   = Object.keys(data).filter(k => !k.startsWith('__'));
+          const lo = fromTS !== null ? bisectLeft(keys,  fromTS, keyToTS) : 0;
+          const hi = toTS   !== null ? bisectRight(keys, toTS,   keyToTS) : keys.length;
+          for (let i = lo; i < hi; i++) matched.push(...(data[keys[i]] || []));
+        }
+        console.log("specialIds =", specialIds.length);
+        for (const id of specialIds) matched.push(id);
+        return new Set(matched);
+      }
+
+      if (t === 'int' || t === 'float') {
+        const fv = document.getElementById(`nf_${f}`)?.value;
+        const tv = document.getElementById(`nt_${f}`)?.value;
+        const fn = fv !== '' && fv != null ? parseFloat(fv) : null;
+        const tn = tv !== '' && tv != null ? parseFloat(tv) : null;
+        const keys = Object.keys(data).filter(k => !k.startsWith('__'));
+        if (fn === null && tn === null) {
+          keys.forEach(k => matched.push(...(data[k] || [])));
+        } else {
+          const lo = fn !== null ? bisectLeft(keys,  fn, Number) : 0;
+          const hi = tn !== null ? bisectRight(keys, tn, Number) : keys.length;
+          for (let i = lo; i < hi; i++) matched.push(...(data[keys[i]] || []));
+        }
+        console.log("specialIds =", specialIds.length);
+        for (const id of specialIds) matched.push(id);
+        return new Set(matched);
+      }
+
+      if (t === 'bool') {
+        const wt = document.getElementById(`bt_${f}`)?.checked ?? true;
+        const wf = document.getElementById(`bf_${f}`)?.checked ?? true;
+        if (wt && data['true']) {
+            console.log("ElementById_True=", data['true'].length);
+            matched = matched.concat(data['true']);
+        }
+        if (wf && data['false']) {
+            console.log("ElementById_False=",data['false'].length);
+            matched = matched.concat(data['false']);
+        }
+        console.log("specialIds =", specialIds.length);
+        for (const id of specialIds) matched.push(id);
+        return new Set(matched);
+      }
+
+      if (t === 'str') {
+        const listEl = document.getElementById(`sl_${f}`);
+        const checked = new Set([...listEl.querySelectorAll('input:checked')].map(c => c.value));
+        const q = document.getElementById(`ss_${f}`)?.value?.trim() || '';
+        if (checked.size === 0 && !q) {
+          for (const k of Object.keys(data)) {
+            if (!k.startsWith('__')) matched.push(...(data[k] || []));
+          }
+        } else {
+          for (const k of checked) { if (data[k]) matched.push(...data[k]); }
+        }
+        console.log("specialIds =", specialIds.length);
+        for (const id of specialIds) matched.push(id);
+        return new Set(matched);
+      }
+
+      return null;
+    }
+
+    // -- Cập nhật chú giải (legend) -------------------------------------------------
+    function updateLegend(grid) {
+      const values = [];
+      for (const row of grid) for (const v of row) if (v > 0) values.push(v);
+      if (!values.length) return;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const mid = Math.round((min + max) / 2);
+      document.getElementById('lgMin').textContent = min;
+      document.getElementById('lgQ1').textContent  = Math.round((min + mid) / 2);
+      document.getElementById('lgMid').textContent = mid;
+      document.getElementById('lgQ3').textContent  = Math.round((mid + max) / 2);
+      document.getElementById('lgMax').textContent = max;
+    }
+
+    // -- Áp dụng bộ lọc --------------------------------------------------------------
+    function applyFilter() {
+      const t0 = performance.now();
+      const p2 = stat.part2_detail;
+      const fields = stat.meta.fields_detected.filter(f => !SKIP.has(f) && p2[f]);
+
+      let result = null;
+      let hasError = false;
+
+      for (const f of fields) {
+        const ids = filterField(f, p2[f]);
+        if (ids === null) { hasError = true; continue; }
+        result = result === null ? ids : intersectSets(result, ids);
+      }
+      if (hasError) return;
+
+      const totalN = stat.meta.total_records;
+      const filteredCount = result === null ? totalN : result.size;
+
+      const {grid, cellTimes, sqB} = buildGridFromStat(result, p2);
+
+      updateLegend(grid);
+
+      const ms = (performance.now() - t0).toFixed(1);
+
+      const filteredArr = result ? [...result] : null;
+      parent.postMessage({
+        type: 'filterMode_apply',
+        payload: {
+          n: nVal, bounds: sqB, grid, cellTimes, filteredCount,
+          filteredIds: filteredArr,
+          stat: stat,
+        }
+      }, '*');
+      parent.postMessage({
+        type: 'filterMode_recordsUpdate',
+        payload: { filteredIds: filteredArr }
+      }, '*');
+
+      document.getElementById('leg').style.display = 'block';
+
+      const badge = document.getElementById('perfBadge');
+      badge.style.display = 'block';
+      badge.style.color   = '#27ae60';
+      badge.textContent   = `Filter: ${ms}ms -> ${filteredCount.toLocaleString()} / ${totalN.toLocaleString()} records`;
+    }
+
+    // -- Xây lưới từ inverted index trong stat.json ------------------------------
+    function sqBounds(b) {
+      const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
+      const c = Math.cos(cy * Math.PI / 180);
+      const hk = Math.max((b.maxX - b.minX) / 2 * c, (b.maxY - b.minY) / 2);
+      return {minX: cx - hk/c, maxX: cx + hk/c, minY: cy - hk, maxY: cy + hk};
+    }
+
+    function buildGridFromStat(filteredIds, p2) {
+      const sqB  = sqBounds(BOUNDS);
+      const cell = (sqB.maxX - sqB.minX) / nVal;
+
+      const countFlat = new Int32Array(nVal * nVal);
+      const minFlat   = new Float64Array(nVal * nVal).fill(Infinity);
+      const maxFlat   = new Float64Array(nVal * nVal).fill(-Infinity);
+
+      const coordData = p2.coord?.sorted_keys || {};
+      const dtData    = p2.datetime?.sorted_keys || {};
+
+      let dtMap = null;
+      function getDtMap() {
+        if (dtMap) return dtMap;
+        dtMap = new Map();
+        for (const [key, ids] of Object.entries(dtData)) {
+          if (key.startsWith('__')) continue;
+          const ts = keyToTS(key);
+          for (const id of ids) dtMap.set(id, ts);
+        }
+        return dtMap;
+      }
+
+      const sqMinX = sqB.minX, sqMaxX = sqB.maxX, sqMinY = sqB.minY, sqMaxY = sqB.maxY;
+      const lngRange = sqMaxX - sqMinX;
+      const latRange = sqMaxY - sqMinY;
+
+      for (const [normKey, ids] of Object.entries(coordData)) {
+        if (normKey.startsWith('__')) continue;
+        const inner = normKey.slice(1, -1);
+        const sep   = inner.indexOf(';');
+        const nx    = parseFloat(inner.slice(0, sep));
+        const ny    = parseFloat(inner.slice(sep + 1));
+        if (isNaN(nx) || isNaN(ny)) continue;
+        const lng = sqMinX + nx * lngRange;
+        const lat = sqMinY + ny * latRange;
+        const ci = Math.min(nVal - 1, Math.max(0, Math.floor((lng - sqMinX) / cell)));
+        const cj = Math.min(nVal - 1, Math.max(0, Math.floor((sqMaxY - lat) / cell)));
+        const idx = cj * nVal + ci;
+        for (const id of ids) {
+          if (filteredIds !== null && !filteredIds.has(id)) continue;
+          countFlat[idx]++;
+          const ts = getDtMap().get(id);
+          if (ts !== undefined) {
+            if (ts < minFlat[idx]) minFlat[idx] = ts;
+            if (ts > maxFlat[idx]) maxFlat[idx] = ts;
+          }
+        }
+      }
+
+      const grid      = [];
+      const cellTimes = [];
+      for (let j = 0; j < nVal; j++) {
+        const rowG = [], rowT = [];
+        for (let i = 0; i < nVal; i++) {
+          const idx = j * nVal + i;
+          rowG.push(countFlat[idx]);
+          const mn = minFlat[idx], mx = maxFlat[idx];
+          rowT.push(countFlat[idx] > 0 ? [
+            isFinite(mn) ? mn : null,
+            isFinite(mx) ? mx : null
+          ] : null);
+        }
+        grid.push(rowG);
+        cellTimes.push(rowT);
+      }
+
+      return {grid, cellTimes, sqB};
+    }
+
+    // -- Đặt lại (Reset) ---------------------------------------------------------
+    function resetAll() {
+      nVal = 1;
+      document.getElementById('nv').value = 1;
+      syncN();
+      document.getElementById('leg').style.display = 'none';
+      buildUI();
+      parent.postMessage({type: 'filterMode_reset'}, '*');
+      parent.postMessage({type: 'filterMode_recordsUpdate', payload: {filteredIds: null}}, '*');
+      if (stat) parent.postMessage({ type: 'filterMode_stat', payload: stat }, '*');
+    }
+
+    function closePanel() {
+      resetAll();
+      parent.postMessage('closeFilterMode', '*');
+    }
+
+    syncN();
+    init();
+    </script>
+  </div>
+  <!-- pointer-events:none cho iframe -> click pass-through tới map,
+       chỉ panel bên trong mới có pointer-events:all              -->
+
+
+  <div id="panel">
+    <!-- <button class="rbtn" onclick="toggleExamples()">Hiển thị ví dụ</button> -->
+    <button class="rbtn" onclick="toggleWards()">Wards Boundary</button>
+    <button class="rbtn" onclick="toggleRecords()">Records List</button>
+    <!-- <button class="rbtn" onclick="toggleNodes()">Các node bản ghi</button> -->
+    <button class="rbtn" onclick="toggleFilterMode()" id="btnFilterMode">Filter Mode</button>
+  </div>
+
+  <script>
+
+    let filterLocked = false
+
+    // Hiển thị popup cho mỗi ô (cell)
+    function showCellPopup(x, y, count) {
+      const popup = document.getElementById('cellPopup');
+      popup.innerHTML = `${count.toLocaleString()} records`;
+      popup.style.left = (x + 12) + 'px';
+      popup.style.top  = (y - 55) + 'px';
+      popup.style.display = 'block';
+      clearTimeout(popup._timer);
+      popup._timer = setTimeout(() => {
+        popup.style.display = 'none';
+      }, 2500);
+    }
+    
+
+    // Khởi tạo bản đồ (map)
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: 'http://0.0.0.0:8080/styles/basic/style.json',
+      center: [ 106.66005896747056, 10.773459659828516], // toà A4 HCMUT
+      zoom: 14
+    });
+
+    map.on('load', function () {
+      // Thêm source vector từ MBTiles qua TileServer metadata
+      map.addSource('wards', {
+        type: 'vector',
+        url: 'http://0.0.0.0:8080/data/hcmc_wards.json'
+      });
+    
+      // Layer tô màu polygon
+      map.addLayer({
+        id: 'wards-fill',
+        type: 'fill',
+        source: 'wards',
+        'source-layer': 'hcmc_wards',
+        layout: {},
+        paint: {
+          'fill-color': '#00FFFF',
+          'fill-opacity': 0.2,
+          'fill-outline-color': '#000000'
+        }
+      });
+
+      // Layer đường biên polygon
+      map.addLayer({
+        id: 'wards-line',
+        type: 'line',
+        source: 'wards',
+        'source-layer': 'hcmc_wards',
+        layout: {},
+        paint: {
+          'line-color': '#000000',
+          'line-width': 2,
+          'line-opacity': 0.8
+        }
+      });
+
+      // Layer nhãn tên wards
+      map.addLayer({
+        id: 'wards-label',
+        type: 'symbol',
+        source: 'wards',
+        'source-layer': 'hcmc_wards',
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 12,
+          'text-anchor': 'center',
+          'text-justify': 'center',
+          'text-optional': true
+        },
+        paint: {
+          'text-color': '#000000',
+          'text-halo-color': '#FFFFFF',
+          'text-halo-width': 1,
+          'text-halo-blur': 1
+        }
+      });
+
+      console.log("Wards polygons and borders added");
+
+      // Auto zoom theo bounds của toàn bộ phường
+      // Tải bounds của phường và lưu lại để dùng khi mở Chế độ Lọc
+      window.__wardsBounds = null;
+      fetch('http://0.0.0.0:8080/data/hcmc_wards.json')
+        .then(response => response.json())
+        .then(data => {
+          const [minLng, minLat, maxLng, maxLat] = data.bounds;
+          window.__wardsBounds = [[minLng, minLat], [maxLng, maxLat]];
+          map.fitBounds(window.__wardsBounds, { padding: 20 });
+        })
+        .catch(err => console.error('Error loading bounds:', err));
+    });
+
+    let nodeMarkers = [];
+    let nodesVisible = false;
+
+    // Chuyển đổi hiển thị đa giác (wards)
+    function toggleWards() {
+      ['wards-fill', 'wards-line', 'wards-label'].forEach(id => {
+        const visibility = map.getLayoutProperty(id, 'visibility');
+        map.setLayoutProperty(id, 'visibility', visibility === 'visible' ? 'none' : 'visible');
+      });
+    }
+
+    // Chuyển đổi hiển thị danh sách bản ghi (records)
+    function toggleRecords() {
+      const frame = document.getElementById('recordsFrame');
+      hideAllFrames();
+      const isVisible = frame.style.display === 'block';
+      if (isVisible) {
+        frame.style.display = 'none';
+      } else {
+        // Đẩy layer lên đầu để iframe có thể tương tác
+        frame.style.zIndex = 1000;
+        frame.style.pointerEvents = 'auto';
+        frame.style.display = 'block';
+      }
+    }
+
+    // Tự ẩn các khung khác khi bật khung này
+    function hideAllFrames() {
+      ['recordsFrame', 'exampleFrame', 'nodesFrame'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+        if (el) {
+          // reset pointer events để có thể click xuyên qua tương tác với bản đồ
+          el.style.pointerEvents = 'none';
+          // giảm z-index để tránh xung đột tương tác
+          el.style.zIndex = 10;
+        }
+      });
+    }
+
+    // Chuyển đổi hiển thị ví dụ
+    function toggleExamples() {
+          if (!examplesVisible) {
+        showExamples();
+      } else {
+        hideExamples();
+      }
+    }
+
+    function hideExamples() {
+      // Xóa marker
+      exampleNodes.forEach(marker => marker.remove());
+      exampleNodes = [];
+
+      // Xóa đường (edges)
+      exampleEdges.forEach(id => {
+        if (map.getLayer(id)) map.removeLayer(id);
+        if (map.getSource(id)) map.removeSource(id);
+      });
+      exampleEdges = [];
+
+      examplesVisible = false;
+    }
+
+    // Chuyển đổi hiển thị các node (tọa độ)
+    function toggleNodes() {
+      const frame = document.getElementById('nodesFrame');
+      frame.style.display = (frame.style.display === 'none') ? 'block' : 'none';
+    }
+
+    // Chuyển đổi lớp phủ Chế độ Lọc
+    function toggleFilterMode() {
+      const frame = document.getElementById('filterModeFrame');
+      const btn = document.getElementById('btnFilterMode');
+      if (!frame) return;
+      const visible = window.getComputedStyle(frame).display !== 'none';
+      if (visible) {
+        frame.style.display = 'none';
+        if (btn) btn.classList.remove('active');
+      } else {
+        hideAllFrames();
+        frame.style.display = 'block';
+        // Zoom ra mượt / lấy nét toàn bộ bounds phường khi mở Chế độ Lọc
+        try {
+          if (window.__wardsBounds) {
+            map.fitBounds(window.__wardsBounds, { padding: 20, linear: true, duration: 800 });
+          } else {
+            // dự phòng: zoom ra một góc nhìn rộng hơn giữ nguyên tâm hiện tại
+            const center = map.getCenter();
+            map.easeTo({ center: center, zoom: Math.max(8, map.getZoom() - 3), duration: 800 });
+          }
+        } catch (e) {
+          console.error('Error while fitting bounds on filter open:', e);
+        }
+        if (btn) btn.classList.add('active');
+        try { map.resize(); } catch(e) {}
+      }
+    }
+
+    // Điều chỉnh kích thước hiển thị trên điện thoại di động
+    window.addEventListener('resize', function () {
+      map.resize();
+    });
+
+    window.addEventListener('resize', function () {
+      map.resize();
+    });
+
+    // Bộ định tuyến message cho iframe và lớp phủ lọc
+    window.addEventListener("message", function(event) {
+      if (event.data === "closeRecords") {
+        const frame = document.getElementById("recordsFrame");
+        if (frame) frame.style.display = "none";
+      } else if (event.data === 'bringRecordsToFront') {
+        const frame = document.getElementById('recordsFrame');
+        if (frame) {
+          frame.style.zIndex = 1000;
+          frame.style.pointerEvents = 'auto';
+          frame.style.display = 'block';
+        }
+      } else if (event.data === "closeFilterMode") {
+        const f = document.getElementById('filterModeFrame');
+        if (f) f.style.display = 'none';
+        const btn = document.getElementById('btnFilterMode');
+        if (btn) btn.classList.remove('active');
+      }
+    });
+
+    // Vẽ route
+    // L.polyline(route, {color: 'red'}).addTo(map);
+
+    // Đánh dấu bus
+    // var marker = L.marker(route[0]).addTo(map);
+
+    // Chạy bus
+    // var i = 0;
+    // setInterval(function() {
+    //    marker.setLatLng(route[i]);
+    //    i++;
+    //    if (i >= route.length) i = 0;
+    // }, 1000);
+  </script>
+
+<div id="cellPopup"></div>
+
+</body>
+
+</html>
