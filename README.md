@@ -1,3 +1,7 @@
+# HCMC Bus Visualization
+
+---
+
 ## Note
 
 - This website is optimized only on Windows
@@ -15,6 +19,7 @@
 - `python3`
 - Docker Desktop
 - NodeJS
+- `maplibre-gl-js@6.0.0-4` (I set-up it manually in `code/index.html`)
 
 ---
 
