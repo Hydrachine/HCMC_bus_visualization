@@ -5,8 +5,8 @@ if (isNode) {
   const path = require('path');
 
   const root = path.resolve(__dirname);
-  const samplePath = path.join(root, '..', 'mapdata', 'sample.json');
-  const outputPath = path.join(root, 'index_records_list.html');
+  const samplePath = path.join(root, '..', '..', '..', 'mapdata', 'sample.json');
+  const outputPath = path.join(root, '..', '..', 'index_records_list.html');
 
   console.log('Đang xử lý data records...');
 

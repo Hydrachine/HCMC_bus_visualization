@@ -6,9 +6,9 @@ import time
 local_ip = "0.0.0.0"
 
 print("Đang chạy data records...")
-os.system("node code/index_records_list.js")
+os.system("node frontend/assets/js/index_records_list.js")
 print("Đang tạo symbol table...")
-os.system("node code/sample_symbol_table.js")
+os.system("node frontend/assets/js/sample_symbol_table.js")
 print("Đã cập nhật data records. Chuyển hướng đến server....")
 
 print("Mở TileServer...")

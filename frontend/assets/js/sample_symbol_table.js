@@ -2,9 +2,9 @@
 const fs   = require('fs');
 const path = require('path');
 
-const ROOT        = path.resolve(__dirname, '..');
+const ROOT        = path.resolve(__dirname, '..', '..', '..');
 const INPUT_PATH  = path.join(ROOT, 'mapdata', 'sample.json');
-const WARDS_PATH  = path.join(ROOT, 'mapdata', 'hcmc_wards.geojson');
+const WARDS_PATH  = path.join(ROOT, 'mapdata', 'files', 'hcmc_wards.geojson');
 const OUTPUT_PATH = path.join(ROOT, 'mapdata', 'sample_symbol_table.json');
 
 const NULL_VALUE    = '__null__';
