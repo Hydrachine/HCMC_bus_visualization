@@ -1,16 +1,26 @@
 {
   "options": {
-    "paths": { "root": "/data", "styles": "/data/styles" },
+    "paths": {
+      "root": "/data",
+      "styles": "/data/styles",
+      "mbtiles": "/data/tiles/mbtiles",
+      "pmtiles": "/data/tiles/pmtiles",
+      "files": "/data/files"
+    },
     "serveAll": true
   },
   "data": {
     "sample_geojson": { "geojson": "sample.geojson" },
     "hcmc_wards": { "mbtiles": "hcmc_wards.mbtiles" },
-    "hcmc": { "mbtiles": "hcmc.mbtiles" }
+    "hcmc": { "mbtiles": "HCMC.mbtiles" }
   },
   "styles": {
     "basic": { "style": "basic.json" },
     "wards": { "style": "wards.json" },
-    "hcmc": { "style": "hcmc.json" }
+    "hcmc": { "style": "hcmc.json" },
+    "bus-stations": {
+      "type": "geojson",
+      "data": "http://0.0.0.0:8080/files/bus_stations.geojson"
+    }
   }
 }

@@ -11,6 +11,10 @@
     "hcmc":{
       "type":"vector",
       "url":"http://0.0.0.0:8080/data/hcmc.json"
+    },
+    "bus-stations":{
+      "type":"geojson",
+      "data":"http://0.0.0.0:8080/files/bus_stations.geojson"
     }
   },
   "layers":[
@@ -256,25 +260,27 @@
       "type":"symbol",
       "source":"hcmc",
       "source-layer":"poi",
-      "filter":[
-        "==",
-        [
-          "get",
-          "class"
-        ],
-        "ferry"
-      ],
+      "filter":["==", ["get", "class"], "ferry"],
       "layout":{
-        "text-field":[
-          "get",
-          "name"
-        ],
+        "text-field":["get", "name"],
         "text-size":11,
         "icon-image":"harbor-15",
         "text-font": ["Noto Sans Regular"]
       },
       "paint":{
         "text-color":"#004080"
+      }
+    },
+    {
+      "id": "bus-station",
+      "type": "circle",
+      "source": "bus-stations",
+      "paint": {
+        "circle-radius": 5,
+        "circle-color": "#E53935",
+        "circle-opacity": 0.95,
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#FFFFFF"
       }
     }
   ]
