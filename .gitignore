@@ -1,5 +1,5 @@
-.venv/*
 .gitignore
+.venv/*
 compare-stations.py
 compare-stations-2.py
 compare-stations-3.py
